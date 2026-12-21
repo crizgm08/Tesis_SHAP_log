@@ -1,5 +1,6 @@
 import pandas as pd
 from pathlib import Path
+import matplotlib.pyplot as plt
 
 RUTA_BASE = Path(__file__).resolve().parent / "bdresp_exp.xlsx" #Path(__file__).resolve().parent / sirve para calcular de forma automática y exacta la ruta de la carpeta donde está guardada la base, script, etc
 
@@ -9,79 +10,120 @@ def cargar_base(ruta, fecha_modificacion):
 
 df = cargar_base(str(RUTA_BASE),RUTA_BASE.stat().st_mtime)
 
-tabla_cursos = pd.crosstab(
-    df["CURSO"],
-    df["CURSO_DP"],
-    dropna=False
-)
 
-print(tabla_cursos)
+edad = pd.to_numeric(df["P2"], errors="coerce")
 
-def explorar_base(df) :
+# filtro_edad = edad.between(10, 25)
 
-    if not isinstance(df, pd.DataFrame):
-        raise TypeError("El argumento debe ser un Dataframe")
+# print("Total de observaciones:", len(df))
+# print("Edades entre 10 y 25:", filtro_edad.sum())
+# print("Código 88:", edad.eq(88).sum())
 
-    n_filas, n_columnas = df.shape
+# print("\nValores excluidos del rango:")
+# print(
+#     edad.loc[~filtro_edad]
+#     .value_counts(dropna=False)
+#     .sort_index()
+# )
 
-    dimensiones= { "observaciones": n_filas, "variables": n_columnas}
 
-    ### para conocer el tipo de datos
+# edad = pd.to_numeric(df["P2"], errors="coerce")
+# curso = pd.to_numeric(df["CURSO"], errors="coerce")
+
+# # quedarnos con edades válidas entre 10 y 25
+# filtro = edad.between(10, 25) & curso.isin([1, 2, 3, 4, 5])
+
+# tabla = pd.crosstab(
+#     edad[filtro],
+#     curso[filtro]
+# )
+
+# print(tabla)
+
+
+# plt.figure(figsize=(8, 6))
+# plt.imshow(tabla, aspect="auto")
+# plt.colorbar(label="Frecuencia")
+
+# plt.xticks(
+#     ticks=range(len(tabla.columns)),
+#     labels=tabla.columns
+# )
+# plt.yticks(
+#     ticks=range(len(tabla.index)),
+#     labels=tabla.index
+# )
+
+# plt.xlabel("CURSO")
+# plt.ylabel("Edad (P2)")
+# plt.title("Distribución de edad según curso")
+# plt.show()
+
+# def explorar_base(df) :
+
+#     if not isinstance(df, pd.DataFrame):
+#         raise TypeError("El argumento debe ser un Dataframe")
+
+#     n_filas, n_columnas = df.shape
+
+#     dimensiones= { "observaciones": n_filas, "variables": n_columnas}
+
+#     ### para conocer el tipo de datos
      
-    tipos=df.dtypes.value_counts()
+#     tipos=df.dtypes.value_counts()
 
-    faltantes=pd.DataFrame({
-        "tipo":df.dtypes,
-        "n_faltantes":df.isna().sum(),
-        "pct_faltantes": df.isna().mean()*100
-    })
+#     faltantes=pd.DataFrame({
+#         "tipo":df.dtypes,
+#         "n_faltantes":df.isna().sum(),
+#         "pct_faltantes": df.isna().mean()*100
+#     })
 
-    conteo_88 = df.eq(88).sum()
+#     conteo_88 = df.eq(88).sum()
 
-    # Ordenar de mayor a menor frecuencia
-    conteo_88 = conteo_88.sort_values(ascending=False)
+#     # Ordenar de mayor a menor frecuencia
+#     conteo_88 = conteo_88.sort_values(ascending=False)
 
-    # Preguntas que queremos investigar
-    preguntas = ["P43", "P87"]
+#     # Preguntas que queremos investigar
+#     preguntas = ["P43", "P87"]
 
-    for pregunta in preguntas:
+#     for pregunta in preguntas:
 
-        print(f"\n{'=' * 40}")
-        print(f"DISTRIBUCIÓN DE {pregunta}")
-        print(f"{'=' * 40}")
+#         print(f"\n{'=' * 40}")
+#         print(f"DISTRIBUCIÓN DE {pregunta}")
+#         print(f"{'=' * 40}")
 
-        # Frecuencia de cada valor, incluyendo NaN
-        frecuencias = (
-            df[pregunta]
-            .value_counts(dropna=False)
-            .sort_index()
-        )
+#         # Frecuencia de cada valor, incluyendo NaN
+#         frecuencias = (
+#             df[pregunta]
+#             .value_counts(dropna=False)
+#             .sort_index()
+#         )
 
-    a = df["P43"].value_counts(dropna=False).sort_index()
+#     a = df["P43"].value_counts(dropna=False).sort_index()
 
-    return{"Dimensiones": dimensiones, "Tipos": tipos, "Faltantes":faltantes,"Conteo":conteo_88, "Frecuencias":frecuencias, "a":a } 
+#     return{"Dimensiones": dimensiones, "Tipos": tipos, "Faltantes":faltantes,"Conteo":conteo_88, "Frecuencias":frecuencias, "a":a } 
 
 
-resultado= explorar_base(df)
+# resultado= explorar_base(df)
 
-print(resultado["Dimensiones"])
-print(resultado["Tipos"])
+# print(resultado["Dimensiones"])
+# print(resultado["Tipos"])
 
-print("\nVARIABLES CON MÁS VALORES FALTANTES")
+# print("\nVARIABLES CON MÁS VALORES FALTANTES")
 
-print(resultado["Faltantes"].head(15).round(2))
+# print(resultado["Faltantes"].head(15).round(2))
 
-print("\nVARIABLES CON VALORES 88")
+# print("\nVARIABLES CON VALORES 88")
 
-print(resultado["Conteo"].head(30))
+# print(resultado["Conteo"].head(30))
 
-print("\nFRECUENCIAS")
+# print("\nFRECUENCIAS")
 
-print(resultado["Frecuencias"])
+# print(resultado["Frecuencias"])
 
-print("DISTRIBUCIÓN DE P43")
+# print("DISTRIBUCIÓN DE P43")
 
-print(resultado["a"])
+# print(resultado["a"])
 
 
 
@@ -236,3 +278,15 @@ print(resultado["a"])
 
 
 
+# lo siguiente podria ir en la primera funcion del scripts de modelos_logisticos
+"""
+print("\nCONTROL DE CATEGORÍAS CON CERO EVENTOS")
+    for variable in COVARIABLES_MODELO_1:
+        tabla = pd.crosstab(base_modelo[variable], base_modelo["Y"])
+        tabla = tabla.reindex(columns=[0, 1], fill_value=0)
+        sin_eventos = tabla.index[tabla[1].eq(0)].tolist()
+        sin_no_eventos = tabla.index[tabla[0].eq(0)].tolist()
+        print(
+            f"{variable}: categorías sin Y=1: {sin_eventos or 'ninguna'}; "
+            f"sin Y=0: {sin_no_eventos or 'ninguna'}")
+            """

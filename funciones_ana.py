@@ -1,5 +1,6 @@
 import pandas as pd
 from scipy.stats import chi2_contingency
+from scipy.stats import mannwhitneyu, pointbiserialr
 
 PREGUNTAS_EDA={
 
@@ -18,7 +19,7 @@ PREGUNTAS_EDA={
         "dimension": "Sociodemográfica",
         "tipo": "cuantitativa",
         "categoria": {
-            i: f"{i} años" for i in range(10, 21)
+            i: f"{i} años" for i in range(10, 26)
         }
     },
 
@@ -28,7 +29,7 @@ PREGUNTAS_EDA={
         "factor": "Conocimiento parental sobre la ubicación del estudiante",
         "tipo": "ordinal",
         "categoria": {
-            1: "Nunca o casi nunca saben dónde estoyCasi nunca",
+            1: "Nunca o casi nunca saben dónde estoy",
             2: "A veces no saben",
             3: "Siempre o casi siempre saben dónde estoy"
         }
@@ -137,6 +138,13 @@ PREGUNTAS_EDA={
                 9: "No sé"
                 }
             },
+
+    "P43": {
+            "enunciado": "¿Cuántos días has consumido marihuana en los últimos 30 días?",
+            "factor": "Consumo de marihuana",
+            "dimension": "Variable respuesta",
+            "tipo": "cuantitativa",
+           },
 
     "P73a": {
             "enunciado": "Las personas que fuman marihuana pueden dejar de hacerlo cuando quieran",
@@ -329,7 +337,7 @@ PREGUNTAS_EDA={
         "enunciado": "Curso o nivel escolar del estudiante",
         "dimension": "Sociodemográfica",
         "tipo": "ordinal",
-        "categorias": {
+        "categoria": {
             1: "8° básico",
             2: "1° medio",
             3: "2° medio",
@@ -544,6 +552,124 @@ def analizar_asociacion_categorica(
         "tabla_esperadas": tabla_esperadas
     }
 
+
+def analizar_cuantitativa_y(
+    df: pd.DataFrame,
+    pregunta: str,
+    y: pd.Series,
+    configuracion: dict
+) -> dict:
+    """
+    Compara una variable cuantitativa entre Y=0 e Y=1.
+
+    Calcula:
+    - Estadísticos descriptivos por grupo.
+    - Prueba U de Mann-Whitney.
+    - Correlación biserial de rangos.
+
+    Análisis convencional sin ajuste por diseño muestral.
+    """
+
+    # 1. Recuperar los valores de la variable
+    x = pd.to_numeric(
+        df[pregunta],
+        errors="coerce"
+    )
+
+    # 2. Obtener los códigos válidos
+    codigos_validos = list(
+        configuracion["categoria"].keys()
+    )
+
+    # 3. Seleccionar observaciones comparables
+    comparables = (
+        x.isin(codigos_validos)
+        & y.isin([0, 1])
+    )
+
+    datos = pd.DataFrame({
+        "X": x.loc[comparables].astype(float),
+        "Y": y.loc[comparables].astype(int)
+    })
+
+    # 4. Separar los grupos
+    x0 = datos.loc[datos["Y"] == 0, "X"]
+    x1 = datos.loc[datos["Y"] == 1, "X"]
+
+    # 5. Estadísticos descriptivos
+    resumen = []
+
+    for nombre, grupo in [
+        ("Y=0 (No consume)", x0),
+        ("Y=1 (Consume)", x1)
+    ]:
+
+        resumen.append({
+            "Grupo": nombre,
+            "n": len(grupo),
+            "Media": grupo.mean(),
+            "Mediana": grupo.median(),
+            "Desv. estándar": grupo.std(),
+            "P25": grupo.quantile(0.25),
+            "P75": grupo.quantile(0.75),
+            "% ceros": (
+                100 * grupo.eq(0).mean()
+                if len(grupo) > 0
+                else float("nan")
+            )
+        })
+
+    tabla_resumen = pd.DataFrame(resumen)
+
+    # 6. Verificar si se puede realizar el contraste
+    if (
+        x0.empty
+        or x1.empty
+        or datos["X"].nunique() < 2
+    ):
+
+        return {
+            "calculable": False,
+            "tabla_resumen": tabla_resumen,
+            "motivo": (
+                "No hay suficientes grupos o variación "
+                "para aplicar Mann-Whitney."
+            )
+        }
+
+    # 7. Prueba U de Mann-Whitney
+    prueba = mannwhitneyu(
+        x1,
+        x0,
+        alternative="two-sided",
+        method="asymptotic"
+    )
+
+    # 8. Correlación biserial de rangos
+    n1 = len(x1)
+    n0 = len(x0)
+
+    r_biserial = (
+        2 * prueba.statistic / (n1 * n0)
+    ) - 1
+
+    # 9. Correlación punto-biserial
+    correlacion = pointbiserialr(
+        datos["Y"],
+        datos["X"]
+    )
+
+    # 10. Entregar los resultados
+    return {
+        "calculable": True,
+        "tabla_resumen": tabla_resumen,
+        "n": len(datos),
+        "u": float(prueba.statistic),
+        "p_valor": float(prueba.pvalue),
+        "r_biserial": float(r_biserial),
+        "r_punto_biserial": float(correlacion.statistic),
+        "p_correlacion": float(correlacion.pvalue)
+    }
 
 
 # Y = construir_y_p43(pd.read_excel("bdresp_exp.xlsx"))

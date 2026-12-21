@@ -2,7 +2,7 @@
 from pathlib import Path
 import pandas as pd
 import streamlit as st
-from funciones_eda import PREGUNTAS, resumir_pregunta
+from funciones_eda import PREGUNTAS,ENUNCIADOS, resumir_pregunta
 
 
 st.set_page_config(
@@ -42,6 +42,30 @@ resultados = {
     for pregunta in PREGUNTAS
 }
 
+st.header("Preguntas del cuestionario ENPE 2023")
+
+with st.expander(
+    "Consultar enunciados y alternativas",
+    expanded=True
+):
+
+    for codigo, contenido in ENUNCIADOS.items():
+
+        st.markdown(f"### {codigo}")
+
+        st.markdown(
+            f"**{contenido['pregunta']}**"
+        )
+
+        if contenido["detalle"]:
+            st.caption(contenido["detalle"])
+
+        st.write(
+            f"**Alternativas:** {contenido['respuestas']}"
+        )
+
+        st.divider()
+
 # Indicadores principales
 st.header("1. Resumen general")
 
@@ -62,6 +86,7 @@ for columna, pregunta in zip(columnas, PREGUNTAS):
             f"{r['validos']:,} respuestas válidas"
         )
 
+        st.metric(label="Respuestas fuera de la logica (NA,88,etc)",value=f"{r['pct_no_clasificables']:.2f}%")
 
 # Tabla comparativa
 resumen = pd.DataFrame([
@@ -71,7 +96,7 @@ resumen = pd.DataFrame([
         "Consumo": r["consumo"],
         "No consumo": r["no_consumo"],
         "NaN": r["nan"],
-        "Resp 88": r["codigo_88"],
+        "Alter 88": r["codigo_88"],
         "Otros inválidos": r["otros_invalidos"],
         "% consumo": round(r["pct_consumo"], 2)
     }
@@ -107,7 +132,7 @@ for pestana, pregunta in zip(pestanas, PREGUNTAS):
 
         st.caption(
             f"NaN: {r['nan']:,} | "
-            f"Resp 88: {r['codigo_88']:,} | "
+            f"Alter 88: {r['codigo_88']:,} | "
             f"Otros no válidos: {r['otros_invalidos']:,}"
         )
 
@@ -115,10 +140,4 @@ for pestana, pregunta in zip(pestanas, PREGUNTAS):
 
 st.header("3. Consideraciones metodológicas")
 
-st.warning(
-    "Las tres preguntas miden el consumo reciente "
-    "mediante criterios distintos. Sus resultados "
-    "no deben considerarse intercambiables. "
-    "P43 permanece como candidata provisional "
-    "para construir la variable respuesta Y."
-)
+
