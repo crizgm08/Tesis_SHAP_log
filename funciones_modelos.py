@@ -53,7 +53,6 @@ def preparar_base_modelo(
     # Excle solo de la base analítica a quienes no tienen todas las variables
     base_modelo = base.dropna(subset=["Y", *covariables]).copy()
 
-    # En el modelo 1 todas las covariables son categorías codificadas con enteros.
     for variable in ["Y", *covariables]:
         base_modelo[variable] = base_modelo[variable].astype("int64")
 
@@ -73,21 +72,15 @@ def construir_matriz_diseno(base_modelo,covariables: list[str],preguntas_eda: di
         if referencia not in codigos:
             raise ValueError(f"Referencia inválida para {variable}")
 
-        # Colocar primero la categoría de referencia
         orden = [referencia] + [
             codigo for codigo in codigos
             if codigo != referencia]
 
-        # Respetar el orden explícito de categorías
+ 
         x = pd.Categorical(base_modelo[variable],categories=orden)
 
-        # Generar indicadores; excluir la referencia
-        indicadores = pd.get_dummies(
-            x,
-            prefix=variable,
-            drop_first=True,
-            dtype=int
-        )
+   
+        indicadores = pd.get_dummies(x,prefix=variable,drop_first=True,dtype=int)
 
         indicadores.index = base_modelo.index
 
@@ -157,14 +150,7 @@ def generar_tabla_odds_ratios(resultado) -> pd.DataFrame:
 
 
 
-def construir_matriz_diseno_modelo_2(
-    base_modelo: pd.DataFrame,
-    covariables: list[str],
-    preguntas_eda: dict,
-    referencias: dict,
-    escalas_ordinales: dict,
-    especiales_ordinales: dict
-) -> pd.DataFrame:
+def construir_matriz_diseno_modelo_2(base_modelo: pd.DataFrame,covariables: list[str],preguntas_eda: dict,referencias: dict,escalas_ordinales: dict,especiales_ordinales: dict) -> pd.DataFrame:
     """
     Construye una matriz de diseño mixta:
     - Puntuaciones ordinales para escalas ordenadas.
@@ -176,7 +162,7 @@ def construir_matriz_diseno_modelo_2(
 
     for variable in covariables:
 
-        # Variables que conservan codificación dummy
+
         if variable not in escalas_ordinales:
 
             indicadores = construir_matriz_diseno(
@@ -189,7 +175,7 @@ def construir_matriz_diseno_modelo_2(
             matrices.append(indicadores)
             continue
 
-        # Categorías de la escala ordinal
+    
         escala = list(escalas_ordinales[variable])
         especiales = list(
             especiales_ordinales.get(variable, [])
@@ -234,8 +220,6 @@ def construir_matriz_diseno_modelo_2(
 
         matriz = pd.DataFrame(index=base_modelo.index)
 
-        # Las respuestas especiales reciben puntuación 0,
-        # y se diferencian mediante su propio indicador.
         matriz[f"{variable}_ordinal"] = (
             base_modelo[variable]
             .map(puntuaciones)

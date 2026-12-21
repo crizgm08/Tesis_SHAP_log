@@ -6,14 +6,11 @@ from funciones_modelos import (preparar_base_modelo,construir_matriz_diseno,ajus
 RUTA_BASE = Path(__file__).resolve().parent / "bdresp_exp.xlsx"
 
 COVARIABLES_MODELO_1 = ["P74a", "P88a", "P41", "P82d", "P34b", "P3", "P87", "CURSO", ]
-
 REFERENCIAS_MODELO_1 = {"P74a": 4,"P88a": 1,"P41": 5,"P82d": 1,"P34b": 4,"P3": 3,"P87": 1,"CURSO": 1}
-
 COVARIABLES_MODELO_2 = COVARIABLES_MODELO_1.copy()
-
 REFERENCIAS_MODELO_2 = REFERENCIAS_MODELO_1.copy()
 
-# Códigos ordenados de menor a mayor en cada escala.
+
 ESCALAS_ORDINALES_MODELO_2 = {
     "P88a": [1, 2, 3, 4, 5],
     "P41": [1, 2, 3, 4, 5],
@@ -24,16 +21,16 @@ ESCALAS_ORDINALES_MODELO_2 = {
     "CURSO": [1, 2, 3, 4, 5]
 }
 
-# Respuestas que NO pertenecen a la escala.
+
 ESPECIALES_ORDINALES_MODELO_2 = {
     "P41": [9],
     "P82d": [6],
     "P34b": [9]
 }
 
-# ---------------------------------------
-    # MODELO 3 — MODELO SIMPLIFICADO PARA SHAP
-    # ---------------------------------------
+
+# MODELO 3 — MODELO SIMPLIFICADO PARA SHAP
+
 COVARIABLES_MODELO_3 = [
         "P88a",
         "CURSO"
@@ -75,7 +72,7 @@ def main() -> None:
     print(base_modelo["Y"].value_counts().sort_index().to_string())
 
 
-    # CONSTRUYE LA MATRIZ DE DISEÑO DEL MODELO 1
+    # CONSTRUYE LA MATRIZ DE DISEÑO DEL MODELO 
     
     X = construir_matriz_diseno(base_modelo=base_modelo,covariables=COVARIABLES_MODELO_1,preguntas_eda=PREGUNTAS_EDA, referencias=REFERENCIAS_MODELO_1)
 
@@ -95,10 +92,6 @@ def main() -> None:
     print("\nDISTRIBUCIÓN DE Y")
     print(y_modelo.value_counts().sort_index())
 
-
-    #* -------------------------------------*
-    #* ESTIMACIÓN DEL MODELO LOGÍSTICO 1     *
-    #* -------------------------------------*
 
     print("\nMODELO 1 — ESTIMACIÓN LOGÍSTICA")
 
@@ -123,20 +116,14 @@ def main() -> None:
     print("AIC:", round(resultado_modelo_1.aic, 2))
 
 
-    #* -------------------------------------*
-    #* ESTIMACIÓN DEL MODELO LOGÍSTICO 2     *
-    #* -------------------------------------*
+   
+    #* ESTIMACIÓN DEL MODELO LOGÍSTICO 2     
+    
 
     print("\nMODELO 2 — CODIFICACIÓN ORDINAL")
 
-    X_2 = construir_matriz_diseno_modelo_2(
-        base_modelo=base_modelo,
-        covariables=COVARIABLES_MODELO_2,
-        preguntas_eda=PREGUNTAS_EDA,
-        referencias=REFERENCIAS_MODELO_2,
-        escalas_ordinales=ESCALAS_ORDINALES_MODELO_2,
-        especiales_ordinales=ESPECIALES_ORDINALES_MODELO_2
-    )
+    X_2 = construir_matriz_diseno_modelo_2(base_modelo=base_modelo,covariables=COVARIABLES_MODELO_2,preguntas_eda=PREGUNTAS_EDA,
+        referencias=REFERENCIAS_MODELO_2,escalas_ordinales=ESCALAS_ORDINALES_MODELO_2,especiales_ordinales=ESPECIALES_ORDINALES_MODELO_2)
 
     print("\nMODELO 2 — MATRIZ DE DISEÑO")
     print("Observaciones:", X_2.shape[0])
@@ -151,9 +138,7 @@ def main() -> None:
     print("\nMODELO 2 — RESUMEN")
     print(resultado_modelo_2.summary())
 
-    tabla_or_2 = generar_tabla_odds_ratios(
-        resultado_modelo_2
-    )
+    tabla_or_2 = generar_tabla_odds_ratios(resultado_modelo_2)
 
     print("\nMODELO 2 — ODDS RATIOS")
 
@@ -162,13 +147,9 @@ def main() -> None:
     tabla_mostrar_2["Valor p"] = (
         tabla_mostrar_2["Valor p"].apply(
             lambda p: "< 0,001" if p < 0.001
-            else f"{p:.4f}"
-        )
-    )
+            else f"{p:.4f}"))
 
-    print(
-        tabla_mostrar_2.round(4).to_string(index=False)
-    )
+    print(tabla_mostrar_2.round(4).to_string(index=False))
 
 
     # ---------------------------------------
@@ -208,9 +189,9 @@ def main() -> None:
     # )
 
 
-    # ---------------------------------------
-    # MODELO 3 — REGRESIÓN LOGÍSTICA SIMPLE
-    # ---------------------------------------
+  
+    # MODELO 3 — REGRESION LOGISTICA / ES EL  MÁS SIMPLE
+   
 
     print("\nMODELO 3 — MODELO SIMPLIFICADO")
 
@@ -221,21 +202,12 @@ def main() -> None:
         preguntas_eda=PREGUNTAS_EDA
     )
 
-    X_3 = construir_matriz_diseno_modelo_2(
-        base_modelo=base_modelo_3,
-        covariables=COVARIABLES_MODELO_3,
-        preguntas_eda=PREGUNTAS_EDA,
-        referencias=REFERENCIAS_MODELO_3,
-        escalas_ordinales=ESCALAS_ORDINALES_MODELO_3,
-        especiales_ordinales=ESPECIALES_ORDINALES_MODELO_3
-    )
+    X_3 = construir_matriz_diseno_modelo_2(base_modelo=base_modelo_3,covariables=COVARIABLES_MODELO_3,preguntas_eda=PREGUNTAS_EDA,
+        referencias=REFERENCIAS_MODELO_3,escalas_ordinales=ESCALAS_ORDINALES_MODELO_3,especiales_ordinales=ESPECIALES_ORDINALES_MODELO_3)
 
     y_3 = base_modelo_3["Y"].astype(int)
 
-    resultado_modelo_3 = ajustar_modelo_logistico(
-        X=X_3,
-        y=y_3
-    )
+    resultado_modelo_3 = ajustar_modelo_logistico(X=X_3,y=y_3)
 
     print("\nMATRIZ DE DISEÑO")
     print("Observaciones:", X_3.shape[0])
@@ -246,9 +218,7 @@ def main() -> None:
 
     print("\nODDS RATIOS DEL MODELO 3")
 
-    tabla_or_3 = generar_tabla_odds_ratios(
-        resultado_modelo_3
-    )
+    tabla_or_3 = generar_tabla_odds_ratios(resultado_modelo_3)
 
     print(tabla_or_3.round(4).to_string(index=False))
 

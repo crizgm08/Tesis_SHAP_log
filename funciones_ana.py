@@ -377,31 +377,31 @@ def construir_y_p43(df: pd.DataFrame) -> pd.Series:
 
 def analizar_pregunta_y(df,pregunta:str,y) :
 
-    if pregunta not in PREGUNTAS_EDA:   # ojo que con esto lo que yo hago es revisar si pregunta no se encuentra dentro de PREGUNTAS_EDA
-        raise ValueError(f"No es valido el tipo de elemento:{pregunta}")  # el raise valuerror, provoca que si cae en el if entonces lance un error provocado y que puedo indicar dentro del ValueError(), aqui el valor es aceptable, pero imposible que sea por ejemplo una con numero entero 76, y en la misma funcion se define que debe ser str
+    if pregunta not in PREGUNTAS_EDA:   
+        raise ValueError(f"No es valido el tipo de elemento:{pregunta}")  
 
     if pregunta not in PREGUNTAS_EDA:
-        raise KeyError(f"No existe este elemento en la lista: {pregunta}")  ## este keyerror, es mas para cuando tengo una lista y un valor particular de la lista no se encuentra
+        raise KeyError(f"No existe este elemento en la lista: {pregunta}")  
 
     if not df.index.equals(y.index):
         raise ValueError("Los índices de df e Y no coinciden.")
 
-    configuracion = PREGUNTAS_EDA[pregunta]  ## aqui pregunta sera un item particular por ejemplo "P87", y configuracion tendra todos sus detalles
-    categorias = configuracion["categoria"] ## como configuracion es la pregunta "P87", por ejemplo, entonces entre [], le doy esa parte particular de "categoria", es decir tendra: {1: 'Es seguro', 2: 'Muy probable', 3: 'Más o menos probable', 4: 'Poco probable', 5: 'Imposible'}
-    codigos = list(categorias.keys()) # con "categorias.keys()", obtengo las claves del diccionario 1,2,3,4, etc, sin sus especificaciones, solo numero
+    configuracion = PREGUNTAS_EDA[pregunta] 
+    categorias = configuracion["categoria"] 
+    codigos = list(categorias.keys()) 
 
-    # Convertir a numérico sin modificar la base
-    original = df[pregunta] #aqui voy a la base de datos y le doy todos los resultados que aparecen para el campo de la pregunta que le doy, por ejemplo "P87"
-    x = pd.to_numeric(original, errors="coerce") #errors='coerce' sirve para forzar la conversión de datos y transformar automáticamente cualquier valor inválido o problemático en NaN 
+    
+    original = df[pregunta] 
+    x = pd.to_numeric(original, errors="coerce") 
 
-    # Identificar respuestas válidas
-    validos_x = x.isin(codigos) #filtrar datos buscando si los elementos de una columna se encuentran dentro de una lista de opciones que tú le definas, es decir, pregunta: "¿Este valor está en mi lista de permitidos?, y devuelve los que le indico que filtre,dando todo lo que tiene en sus otras filas ya que es un filtro general por esos valores
+    # Identifica respuestas válidas
+    validos_x = x.isin(codigos) 
     validos_y = y.isin([0, 1])
 
      #TABLA DE FRECUENCIAS
-    conteos = x[validos_x].value_counts() #sirve para contar cuántas veces se repite cada valor único en una columna de un DataFrame (o en una Serie)
+    conteos = x[validos_x].value_counts()
 
-    frecuencias = pd.DataFrame({"Código": codigos,"Respuesta": [categorias[c] for c in codigos]}) # creo un dataframe con dos campos, donde pongo lo que tiene codigo y la otra en categoria que defini más arriba
+    frecuencias = pd.DataFrame({"Código": codigos,"Respuesta": [categorias[c] for c in codigos]}) 
 
     frecuencias["Frecuencia"] = (frecuencias["Código"].map(conteos).fillna(0).astype(int))
 
@@ -413,9 +413,9 @@ def analizar_pregunta_y(df,pregunta:str,y) :
 
     # TABLA DE CONSUMO SEGÚN Y
    
-    comparables = validos_x & validos_y #Para cada estudiante, comprueba si tiene una respuesta válida en P87 Y TAMBIÉN una clasificación válida de consumo según P43. Marca True solamente cuando se cumplen ambas condiciones. el &, es la condicion que ve que se cumpla lo de X y Y, si es asi le da un true
+    comparables = validos_x & validos_y 
 
-    cruce = pd.crosstab(x[comparables],y[comparables]) #aqui creo la tabla de contingencia
+    cruce = pd.crosstab(x[comparables],y[comparables]) 
 
     cruce = cruce.reindex(index=codigos,columns=[0, 1],fill_value=0)
 
@@ -476,28 +476,19 @@ def analizar_pregunta_y(df,pregunta:str,y) :
 
 
 
-def analizar_asociacion_categorica(
-    tabla_y: pd.DataFrame
-) -> dict:
+def analizar_asociacion_categorica(tabla_y: pd.DataFrame) -> dict:
     """
     Calcula chi-cuadrado de Pearson y V de Cramér.
 
-    Utiliza la tabla de contingencia ya generada
-    por analizar_pregunta_y().
-
-    No aplica ajustes por diseño muestral.
     """
-
-    # 1. Conservar categorías con observaciones
     tabla = tabla_y.loc[
         tabla_y["Total"] > 0,
         ["Respuesta", "Y=0", "Y=1"]
     ].copy()
 
-    # 2. Matriz de frecuencias observadas
+    # Matriz de frecuencias observadas
     observadas = tabla[["Y=0", "Y=1"]].to_numpy()
 
-    # 3. Comprobar que el contraste sea calculable
     if (
         len(tabla) < 2
         or (observadas.sum(axis=0) == 0).any()
@@ -511,29 +502,29 @@ def analizar_asociacion_categorica(
             )
         }
 
-    # 4. Prueba chi-cuadrado de Pearson
+    # Prueba chi-cuadrado de Pearson
     prueba = chi2_contingency(
         observadas,
         correction=False
     )
 
-    # 5. Tamaño muestral y dimensiones
+    # Tamaño muestral y dimensiones
     n = int(observadas.sum())
 
     filas, columnas = observadas.shape
 
-    # 6. V de Cramér
+    # V de Cramér
     v_cramer = (
         prueba.statistic
         / (n * min(filas - 1, columnas - 1))
     ) ** 0.5
 
-    # 7. Comprobar frecuencias esperadas
+    # Comprueba frecuencias esperadas
     esperadas = prueba.expected_freq
 
     celdas_bajas = int((esperadas < 5).sum())
 
-    # 8. Tabla de frecuencias esperadas
+    # Tabla de frecuencias esperadas
     tabla_esperadas = pd.DataFrame({
         "Respuesta": tabla["Respuesta"].to_numpy(),
         "Esperada Y=0": esperadas[:, 0],
@@ -560,28 +551,22 @@ def analizar_cuantitativa_y(
     configuracion: dict
 ) -> dict:
     """
-    Compara una variable cuantitativa entre Y=0 e Y=1.
-
-    Calcula:
     - Estadísticos descriptivos por grupo.
     - Prueba U de Mann-Whitney.
     - Correlación biserial de rangos.
-
-    Análisis convencional sin ajuste por diseño muestral.
     """
 
-    # 1. Recuperar los valores de la variable
+    # Recupera los valores de la variable
     x = pd.to_numeric(
         df[pregunta],
         errors="coerce"
     )
 
-    # 2. Obtener los códigos válidos
     codigos_validos = list(
         configuracion["categoria"].keys()
     )
 
-    # 3. Seleccionar observaciones comparables
+    # Selecciona observaciones comparables
     comparables = (
         x.isin(codigos_validos)
         & y.isin([0, 1])
@@ -592,11 +577,11 @@ def analizar_cuantitativa_y(
         "Y": y.loc[comparables].astype(int)
     })
 
-    # 4. Separar los grupos
+    # Separa los grupos
     x0 = datos.loc[datos["Y"] == 0, "X"]
     x1 = datos.loc[datos["Y"] == 1, "X"]
 
-    # 5. Estadísticos descriptivos
+    # 5. Estadístico descriptivos
     resumen = []
 
     for nombre, grupo in [
@@ -621,7 +606,7 @@ def analizar_cuantitativa_y(
 
     tabla_resumen = pd.DataFrame(resumen)
 
-    # 6. Verificar si se puede realizar el contraste
+    # Verifica si se puede realizar el contraste
     if (
         x0.empty
         or x1.empty
@@ -637,7 +622,7 @@ def analizar_cuantitativa_y(
             )
         }
 
-    # 7. Prueba U de Mann-Whitney
+    #Prueba U de Mann-Whitney
     prueba = mannwhitneyu(
         x1,
         x0,
@@ -645,7 +630,7 @@ def analizar_cuantitativa_y(
         method="asymptotic"
     )
 
-    # 8. Correlación biserial de rangos
+    # Correlacion biserial de rangos
     n1 = len(x1)
     n0 = len(x0)
 
@@ -653,7 +638,7 @@ def analizar_cuantitativa_y(
         2 * prueba.statistic / (n1 * n0)
     ) - 1
 
-    # 9. Correlación punto-biserial
+    # Correlacion punto-biserial
     correlacion = pointbiserialr(
         datos["Y"],
         datos["X"]

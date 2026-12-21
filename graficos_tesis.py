@@ -1,43 +1,21 @@
-"""Salidas descriptivas de la ENPE 2023 para revisión y redacción de tesis.
-
-Ejecución desde Tesis_SHAP_log:
-    python graficos_tesis.py
-
-Requiere funciones_ana.py y bdresp_exp.xlsx en la misma carpeta.
-No modifica el dashboard ni la base original.
-"""
 from __future__ import annotations
-
 from pathlib import Path
 import textwrap
 import unicodedata
-
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
+from funciones_ana import (PREGUNTAS_EDA,construir_y_p43,analizar_pregunta_y,analizar_asociacion_categorica,analizar_cuantitativa_y,)
 
-from funciones_ana import (
-    PREGUNTAS_EDA,
-    construir_y_p43,
-    analizar_pregunta_y,
-    analizar_asociacion_categorica,
-    analizar_cuantitativa_y,
-)
 
-# ============================================================
-# 1. CONFIGURACIÓN: modificar solo este bloque normalmente
-# ============================================================
 CARPETA_PROYECTO = Path(__file__).resolve().parent
 RUTA_BASE = CARPETA_PROYECTO / "bdresp_exp.xlsx"
 SALIDA = CARPETA_PROYECTO / "figuras_tesis"
 
-# None = todas las preguntas del diccionario (menos P43, que se trata aparte).
-# También puede usarse, por ejemplo: ["P88a", "P74a", "P41"].
 PREGUNTAS_ANALIZAR = None
 
-# Solo estas preguntas tendrán figuras comparativas en PNG.
-# Ajustar según las 3–5 figuras elegidas para el cuerpo principal.
+
 PREGUNTAS_GRAFICOS = [
     "P88a",
     "P74a",
@@ -47,8 +25,7 @@ PREGUNTAS_GRAFICOS = [
     "CURSO"
 ]
 
-# Solo estas preguntas tendrán tablas comparativas completas en PNG.
-# Los CSV de todas las preguntas categóricas se guardan igualmente.
+
 PREGUNTAS_TABLAS_PNG = [ "P88a",
     "P74a",
     "P41",
@@ -64,9 +41,7 @@ CATEGORIAS_DESTACADAS = {
     # "P82d": 1,
 }
 
-# ============================================================
-# 2. ESTILO Y UTILIDADES
-# ============================================================
+
 plt.rcParams.update({
     "font.size": 10,
     "axes.titlesize": 11,
@@ -88,7 +63,7 @@ def nombre_archivo(texto):
 
 
 def guardar_csv(df: pd.DataFrame, ruta: Path):
-    # CSV compatible con Excel en entornos con separación por punto y coma.
+
     df.to_csv(ruta, sep=";", index=False, encoding="utf-8-sig")
 
 
@@ -139,8 +114,7 @@ def guardar_tabla_png(datos: pd.DataFrame, ruta: Path, titulo: str,
         plt.close(fig)
 
 
-def grafico_barras(datos, columna, titulo, ruta, *, n_columna=None,
-                   nota="Porcentajes muestrales sin ponderar."):
+def grafico_barras(datos, columna, titulo, ruta, *, n_columna=None,nota="Porcentajes muestrales sin ponderar."):
     """Barras horizontales y etiquetas; respeta el orden de las filas."""
     if datos.empty:
         return
@@ -190,9 +164,7 @@ def texto_p(valor):
     return formato_decimal(valor, 4)
 
 
-# ============================================================
-# 3. VARIABLE RESPUESTA (NO CRUZAR P43 CON ELLA MISMA)
-# ============================================================
+
 def guardar_grafico_respuesta_p43(tabla: pd.DataFrame, ruta: Path):
     """Gráfico de P43 con frecuencias y % del total en las tres categorías."""
     datos = tabla.copy()
@@ -200,8 +172,6 @@ def guardar_grafico_respuesta_p43(tabla: pd.DataFrame, ruta: Path):
         return
 
     # Todas las barras utilizan el MISMO denominador: total de registros.
-    # La columna "% entre clasificables" se conserva en la tabla, no en
-    # este gráfico, porque utiliza un denominador diferente.
     valores = pd.to_numeric(datos["% del total"], errors="coerce").fillna(0)
     etiquetas = datos["Categoría"].astype(str).tolist()
     colores = ["#8296A7", "#376995", "#C7CDD2"]
@@ -275,9 +245,8 @@ def exportar_respuesta(df, y):
     return tabla
 
 
-# ============================================================
-# 4. RECORRIDO POR PREGUNTAS
-# ============================================================
+
+# RECORRIDO POR PREGUNTAS
 def procesar_categorica(df, y, pregunta, config, hacer_grafico, hacer_tabla):
     resultado = analizar_pregunta_y(df=df, pregunta=pregunta, y=y)
     frec = resultado["frecuencias"].copy()
@@ -306,7 +275,6 @@ def procesar_categorica(df, y, pregunta, config, hacer_grafico, hacer_tabla):
                           "n: observaciones con X e Y clasificables. Porcentajes sin ponderar.")
 
     # Tabla resumida por dimensión: categoría más frecuente o código configurado.
-    # No interpretamos automáticamente la moda como el indicador más relevante.
     if "Frecuencia" in frec.columns and "Respuesta" in frec.columns and not frec.empty:
         if pregunta in CATEGORIAS_DESTACADAS and "Código" in frec.columns:
             elegido = frec.loc[frec["Código"].astype(str) == str(CATEGORIAS_DESTACADAS[pregunta])]
@@ -605,8 +573,7 @@ def main():
     else:
         print("No se produjeron resultados de pruebas.")
 
-    # Unificar preguntas categóricas y cuantitativas en las mismas tablas
-    # por dimensión, conservando los resúmenes apropiados a cada escala.
+    #* Unificar preguntas categóricas y cuantitativas en las mismas tablas
     exportar_indicadores_por_dimension(indicadores, indicadores_cuantitativos)
 
     if indicadores_cuantitativos:

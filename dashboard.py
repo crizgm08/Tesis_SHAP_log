@@ -36,7 +36,6 @@ if not RUTA_BASE.exists():
 
 df = cargar_base(str(RUTA_BASE),RUTA_BASE.stat().st_mtime)
 
-# Calcular resultados
 resultados = {
     pregunta: resumir_pregunta(df, pregunta)
     for pregunta in PREGUNTAS

@@ -3,11 +3,11 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 import shap
+import matplotlib.pyplot as plt
 from scipy.special import expit
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import (roc_auc_score,brier_score_loss,log_loss)
 from funciones_ana import (PREGUNTAS_EDA,construir_y_p43)
-
 from funciones_modelos import (preparar_base_modelo,construir_matriz_diseno,ajustar_modelo_logistico,construir_matriz_diseno_modelo_2)
 from modelos_logisticos import (RUTA_BASE,COVARIABLES_MODELO_1,REFERENCIAS_MODELO_1,COVARIABLES_MODELO_2,REFERENCIAS_MODELO_2,ESCALAS_ORDINALES_MODELO_2,ESPECIALES_ORDINALES_MODELO_2,
                                 COVARIABLES_MODELO_3,REFERENCIAS_MODELO_3,ESCALAS_ORDINALES_MODELO_3,ESPECIALES_ORDINALES_MODELO_3)
@@ -19,8 +19,7 @@ MODELO_A_EXPLICAR = 3
 
 def obtener_probabilidades(resultado, X):
     """
-    Obtiene las probabilidades predichas por el GLM.
-    Conserva el orden de las columnas del modelo ajustado.
+    Obtiene las probabilidades predichas por el GLM, Se conserva el orden de las columnas del modelo ajustado.
     """
 
     X_modelo = sm.add_constant(
@@ -39,29 +38,14 @@ def obtener_probabilidades(resultado, X):
 
 def evaluar_predicciones(y_real, probabilidades):
     """
-    Calcula las métricas predictivas para una
-    respuesta binaria.
+    Calcula las métricas predictivas para una respuesta binaria.
     """
 
-    return {
-        "AUC-ROC": roc_auc_score(
-            y_real, probabilidades
-        ),
-        "Brier Score": brier_score_loss(
-            y_real, probabilidades
-        ),
-        "Log Loss": log_loss(
-            y_real, probabilidades
-        )
-    }
+    return {"AUC-ROC": roc_auc_score(y_real, probabilidades),"Brier Score": brier_score_loss(y_real, probabilidades),"Log Loss": log_loss(y_real, probabilidades)}
 
 
 def main():
-    
-    # ---------------------------------------
-    # 1. PREPARACIÓN DE LA BASE
-    # ---------------------------------------
-
+  
     if not RUTA_BASE.exists():
         raise FileNotFoundError(
             f"No se encontró la base: {RUTA_BASE}"
@@ -90,13 +74,8 @@ def main():
     # Preparar la base analítica
     base_modelo, control = preparar_base_modelo(df=df,y=y,covariables=covariables,preguntas_eda=PREGUNTAS_EDA)
   
-    # Construcción de matriz según el modelo
 
-    
-    # ---------------------------------------
-    # CONSTRUCCIÓN DE LA MATRIZ DE DISEÑO
-    # ---------------------------------------
-
+    #CONSTRUCCIÓN DE LA MATRIZ DE DISEÑO
     if MODELO_A_EXPLICAR == 1:
 
         X = construir_matriz_diseno(
@@ -136,37 +115,18 @@ def main():
     print("Columnas generadas:", X.columns.tolist())
 
 
-    # ---------------------------------------
-    # 2. ENTRENAMIENTO Y PRUEBA
-    # ---------------------------------------
-
-    X_train, X_test, y_train, y_test = train_test_split(
-        X,
-        y_modelo,
-        test_size=0.20,
-        random_state=SEMILLA,
-        stratify=y_modelo
-    )
+    # ENTRENAMIENTO Y PRUEBA
+   
+    X_train, X_test, y_train, y_test = train_test_split(X,y_modelo,test_size=0.20,random_state=SEMILLA,stratify=y_modelo)
 
     print("\nDISTRIBUCIÓN DE MUESTRAS")
 
     print("Entrenamiento:", len(X_train))
     print("Prueba:", len(X_test))
+    print("Prevalencia entrenamiento:",round(y_train.mean(), 4))
+    print("Prevalencia prueba:",round(y_test.mean(), 4))
 
-    print(
-        "Prevalencia entrenamiento:",
-        round(y_train.mean(), 4)
-    )
-
-    print(
-        "Prevalencia prueba:",
-        round(y_test.mean(), 4)
-    )
-
-
-    # ---------------------------------------
-    # 3. AJUSTE DEL MODELO
-    # ---------------------------------------
+    # AJUSTE DEL MODELO
 
     resultado = ajustar_modelo_logistico(
         X=X_train,
@@ -178,17 +138,15 @@ def main():
     print("Parámetros:", len(resultado.params))
 
     
-# --------------------------------------------------
-# TABLA DE COEFICIENTES DEL MODELO ENTRENADO PARA SHAP
-# --------------------------------------------------
+
+#* TABLA DE COEFICIENTES DEL MODELO ENTRENADO PARA SHAP
+
 
     if MODELO_A_EXPLICAR == 3:
 
-        # Coeficientes y errores estándar
         coeficientes = resultado.params
         errores = resultado.bse
 
-        # Intervalos de confianza al 95 % en escala logit
         ic_beta = resultado.conf_int(alpha=0.05)
 
         # Construir tabla
@@ -203,12 +161,10 @@ def main():
             ]
         })
 
-        # Excluir intercepto de la tabla de covariables
         tabla_modelo_3 = tabla_modelo_3[
             tabla_modelo_3["Variable"] != "const"
         ].copy()
 
-        # Mejorar nombres
         tabla_modelo_3["Variable"] = tabla_modelo_3[
             "Variable"
         ].replace({
@@ -216,7 +172,7 @@ def main():
             "CURSO_ordinal": "CURSO"
         })
 
-        # Redondear resultados
+
         columnas_numericas = ["Coef.", "EE", "OR ajustado"]
 
         tabla_modelo_3[columnas_numericas] = (
@@ -226,40 +182,18 @@ def main():
         print("\nCOEFICIENTES DEL MODELO 3 ENTRENADO")
         print(tabla_modelo_3.to_string(index=False))
 
-    # ---------------------------------------
-    # 4. PREDICCIONES
-    # ---------------------------------------
+    # PREDICCIONES
+   
+    p_train = obtener_probabilidades(resultado,X_train)
+    p_test = obtener_probabilidades(resultado,X_test)
 
-    p_train = obtener_probabilidades(
-        resultado,
-        X_train
-    )
-
-    p_test = obtener_probabilidades(
-        resultado,
-        X_test
-    )
-
-
-    # ---------------------------------------
-    # 5. MODELO NULO DE REFERENCIA
-    # ---------------------------------------
-
-    # Predice para todos la prevalencia
-    # observada en entrenamiento.
-
+    # MODELO NULO DE REFERENCIA
+    
     prevalencia_train = y_train.mean()
 
-    p_nulo = np.full(
-        len(y_test),
-        prevalencia_train
-    )
-
-
-    # ---------------------------------------
-    # 6. EVALUACIÓN PREDICTIVA
-    # ---------------------------------------
-
+    p_nulo = np.full(len(y_test),prevalencia_train)
+  
+    # EVALUACION PREDICTIVA
     resultados = pd.DataFrame({
         "Entrenamiento": evaluar_predicciones(
             y_train, p_train
@@ -269,18 +203,11 @@ def main():
         ),
         "Modelo nulo": evaluar_predicciones(
             y_test, p_nulo
-        )
-    }).T
+        )}).T
 
     print("\nEVALUACIÓN PREDICTIVA — MODELO 1")
 
-    print(
-        resultados.round(4).to_string()
-    )
-
-    # ---------------------------------------
-    # 7. PRIMEROS RESULTADOS SHAP
-    # ---------------------------------------
+    print(resultados.round(4).to_string())
 
     print("\nPRIMEROS RESULTADOS SHAP")
 
@@ -292,36 +219,21 @@ def main():
     intercepto = float(resultado.params["const"])
 
     # Muestra de referencia tomada de entrenamiento
-    X_background = X_train.sample(
-        n=min(500, len(X_train)),
-        random_state=SEMILLA
-    )
+    X_background = X_train.sample(n=min(500, len(X_train)),random_state=SEMILLA)
 
     # Tratar las características como independientes
-    masker = shap.maskers.Independent(
-        X_background,
-        max_samples=len(X_background)
-    )
+    masker = shap.maskers.Independent(X_background,max_samples=len(X_background))
 
     # Construcción del explicador
-    explainer = shap.LinearExplainer(
-        (coeficientes, intercepto),
-        masker
-    )
+    explainer = shap.LinearExplainer((coeficientes, intercepto),masker)
 
-    # Explicar las primeras 1.000 observaciones de prueba
     X_explicar = X_test.iloc[:1000].copy()
 
     valores_shap = explainer(X_explicar)
-    
-    # ---------------------------------------
-    # IMPORTANCIA GLOBAL MEDIA ABSOLUTA SHAP
-    # ---------------------------------------
 
-    # Calcular la media de los valores SHAP absolutos
-    importancia_global = np.abs(
-        valores_shap.values
-    ).mean(axis=0)
+    #* IMPORTANCIA GLOBAL MEDIA ABSOLUTA SHAP
+
+    importancia_global = np.abs(valores_shap.values).mean(axis=0)
 
     # Crear tabla con una fila por característica
     tabla_importancia = pd.DataFrame({
@@ -331,22 +243,12 @@ def main():
 
     # Ordenar de mayor a menor importancia
     tabla_importancia = tabla_importancia.sort_values(
-        by="Importancia global (logit)",
-        ascending=False
-    ).reset_index(drop=True)
+        by="Importancia global (logit)",ascending=False).reset_index(drop=True)
 
     # Mostrar resultados en la terminal
-    print(
-        f"\nIMPORTANCIA GLOBAL SHAP — MODELO {MODELO_A_EXPLICAR}"
-    )
-
-    print(
-        f"Observaciones explicadas: {len(X_explicar)}"
-    )
-
-    print(
-        tabla_importancia.round(4).to_string(index=False)
-    )
+    print(f"\nIMPORTANCIA GLOBAL SHAP — MODELO {MODELO_A_EXPLICAR}")
+    print(f"Observaciones explicadas: {len(X_explicar)}")
+    print(tabla_importancia.round(4).to_string(index=False))
 
     # Exportar los valores para utilizarlos en la tesis
     tabla_importancia.to_csv(
@@ -358,12 +260,8 @@ def main():
         
     # Explicar las primeras 1.000 observaciones de prueba
     X_explicar = X_test.iloc[:1000].copy()
-
     valores_shap = explainer(X_explicar)
 
-    # ---------------------------------------
-    # 7.1 COMPROBACIÓN MANUAL — MODELO 3
-    # ---------------------------------------
 
     if MODELO_A_EXPLICAR == 3:
 
@@ -390,12 +288,7 @@ def main():
             print(
                 f"{variable}: "
                 f"manual={phi_manual:.6f}, "
-                f"SHAP={phi_shap:.6f}"
-            )
-
-    # ---------------------------------------
-    # CONTINUACIÓN DEL CÓDIGO ORIGINAL
-    # ---------------------------------------
+                f"SHAP={phi_shap:.6f}")
 
     print("Shape:", valores_shap.values.shape)
 
@@ -421,70 +314,30 @@ def main():
         coeficientes
     )
 
-    print(
-        "Base value calculado manualmente:",
-        round(phi_0_manual, 6)
-    )
+    print("Base value calculado manualmente:",round(phi_0_manual, 6))
 
     # Reconstrucción en escala log-odds
-    logits_shap = (
-        valores_shap.base_values
-        + valores_shap.values.sum(axis=1)
-    )
+    logits_shap = (valores_shap.base_values + valores_shap.values.sum(axis=1))
 
     # Transformar los logits a probabilidades
     probabilidades_shap = expit(logits_shap)
 
     # Predicciones originales de statsmodels
-    probabilidades_modelo = obtener_probabilidades(
-        resultado,
-        X_explicar
-    )
+    probabilidades_modelo = obtener_probabilidades(resultado,X_explicar)
+    diferencia_maxima = np.max(np.abs(probabilidades_shap - probabilidades_modelo))
 
-    diferencia_maxima = np.max(
-        np.abs(
-            probabilidades_shap
-            - probabilidades_modelo
-        )
-    )
+    print("Máxima diferencia de reconstrucción:",diferencia_maxima)
+    print("Probabilidad primera observación:",round(probabilidades_modelo[0], 6))
 
-    print(
-        "Máxima diferencia de reconstrucción:",
-        diferencia_maxima
-    )
-
-    print(
-        "Probabilidad primera observación:",
-        round(probabilidades_modelo[0], 6)
-    )
-
-
-    # ---------------------------------------
-    # 8. PRIMER WATERFALL PLOT
-    # ---------------------------------------
-
-    import matplotlib.pyplot as plt
-
+  
     # Primera observación del conjunto explicado
-    shap.plots.waterfall(
-        valores_shap[0],
-        max_display=15,
-        show=False
-    )
+    shap.plots.waterfall(valores_shap[0],max_display=15,show=False) ## grafico de importancia global, grafico 2
 
-    plt.title(
-        "Explicación SHAP individual"
-    )
+    plt.title("Explicación SHAP individual")
 
     plt.tight_layout()
     plt.show()
-
-
-    
-    # ---------------------------------------
-    # 9. IMPORTANCIA GLOBAL SHAP
-    # ---------------------------------------
-
+    # IMPORTANCIA GLOBAL SHAP
     shap.summary_plot(
         valores_shap.values,
         X_explicar,
@@ -493,73 +346,36 @@ def main():
         show=False
     )
 
-    plt.title(
-        f"Modelo {MODELO_A_EXPLICAR} — Importancia global SHAP"
-    )
+    plt.title(f"Modelo {MODELO_A_EXPLICAR} — Importancia global SHAP")
 
     plt.tight_layout()
     plt.show()
 
-    
-    # ---------------------------------------
-    # 10. INTERPRETACIÓN GLOBAL: BEESWARM
-    # ---------------------------------------
+    # INTERPRETACIÓN GLOBAL: BEESWARM
+    print(f"\nBEESWARM SHAP — MODELO {MODELO_A_EXPLICAR}")
 
-    print(
-        f"\nBEESWARM SHAP — MODELO {MODELO_A_EXPLICAR}"
-    )
+    shap.plots.beeswarm(valores_shap,max_display=15, plot_size=(10, 7),show=False)
 
-    shap.plots.beeswarm(
-        valores_shap,
-        max_display=15,  ###aqui limito las constribuciones que quiero que me muestre
-        plot_size=(10, 7),
-        show=False
-    )
-
-    plt.title(
-        f"Distribución global SHAP"
-    )
-
+    plt.title(f"Distribución global SHAP")
     plt.tight_layout()
     plt.show()
-
-
-    # ---------------------------------------
-    # PERFIL DE LA PRIMERA OBSERVACIÓN
-    # ---------------------------------------
 
     indice_estudiante = X_explicar.index[0]
 
-    print(
-        f"\nPERFIL DE LA OBSERVACIÓN — MODELO {MODELO_A_EXPLICAR}"
-    )
-
-    # Respuestas originales del estudiante
+    print(f"\nPERFIL DE LA OBSERVACIÓN — MODELO {MODELO_A_EXPLICAR}")
     print("\nRESPUESTAS ORIGINALES")
 
     for variable in covariables:
 
-        codigo = int(
-            base_modelo.loc[indice_estudiante, variable]
-        )
-
-        respuesta = PREGUNTAS_EDA[variable]["categoria"].get(
-            codigo,
-            "Sin descripción"
-        )
-
+        codigo = int(base_modelo.loc[indice_estudiante, variable])
+        respuesta = PREGUNTAS_EDA[variable]["categoria"].get(codigo,"Sin descripción")
         print(f"{variable}: {codigo} — {respuesta}")
 
-    # Mostrar cómo ingresaron las variables al modelo
     if MODELO_A_EXPLICAR in (2, 3):
 
-        print(
-            f"\nCODIFICACIÓN UTILIZADA EN EL MODELO {MODELO_A_EXPLICAR}"
-        )
+        print(f"\nCODIFICACIÓN UTILIZADA EN EL MODELO {MODELO_A_EXPLICAR}")
 
-        print(
-            X_explicar.loc[indice_estudiante].to_string()
-        )
+        print(X_explicar.loc[indice_estudiante].to_string())
 
 if __name__ == "__main__":
     main()
